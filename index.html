@@ -185,7 +185,7 @@
           </div>
         </div>
         <div class="field">
-          <input id="input-jpy" class="amount size-l" type="text" inputmode="decimal"
+          <input id="input-jpy" class="amount size-l" type="text" inputmode="numeric"
             autocomplete="off" enterkeyhint="done" aria-label="円" placeholder="0" value="" />
         </div>
       </section>
@@ -214,18 +214,11 @@
         return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
       }
 
-      // Sanitize typed JPY text into a grouped display string, keeping at
-      // most one decimal place while typing (so "62." stays "62.").
+      // Sanitize typed JPY text into a grouped integer display string:
+      // yen amounts are whole numbers only, no decimal part.
       function formatTypedJpy(raw) {
-        var cleaned = raw.replace(/[^0-9.]/g, "");
-        var parts = cleaned.split(".");
-        var intRaw = parts[0] || "";
-        var rest = parts.slice(1);
-        var intPart = intRaw.replace(/^0+(?=\d)/, "").slice(0, 12);
-        if (intPart === "" && rest.length > 0) intPart = "0";
-        var grouped = groupDigits(intPart);
-        if (rest.length > 0) return grouped + "." + rest.join("").slice(0, 1);
-        return grouped;
+        var digits = raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12);
+        return groupDigits(digits);
       }
 
       function parseAmount(text) {
@@ -238,11 +231,10 @@
         return groupDigits(String(Math.round(n)));
       }
 
+      // Yen is shown rounded to a whole number (四捨五入), so the copied
+      // value is an integer too.
       function formatJpy(n) {
-        var parts = (Math.round(n * 10) / 10).toFixed(1).split(".");
-        var intPart = parts[0] || "0";
-        var dec = parts[1] || "0";
-        return dec === "0" ? groupDigits(intPart) : groupDigits(intPart) + "." + dec;
+        return groupDigits(String(Math.round(n)));
       }
 
       function amountSizeClass(text) {
@@ -551,7 +543,7 @@
           var caret = input.selectionStart == null ? raw.length : input.selectionStart;
           pendingCaret = {
             field: field,
-            significantBefore: raw.slice(0, caret).replace(/[^0-9.]/g, "").length,
+            significantBefore: raw.slice(0, caret).replace(/\D/g, "").length,
           };
           sourceField = "jpy";
           jpyText = formatTypedJpy(raw);
@@ -638,7 +630,7 @@
       // pastes cleanly into other apps. The icon briefly becomes a
       // checkmark.
       function copyAmount(field) {
-        var text = displayText()[field].replace(/,/g, "").replace(/\.$/, "");
+        var text = displayText()[field].replace(/,/g, "");
         if (!text) return;
         function done(ok) {
           if (!ok) return;
